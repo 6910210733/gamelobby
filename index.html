@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Game Lobby รวมบอร์ดเกมและปาร์ตี้เกม</title>
+<meta name="description" content="รวมบอร์ดเกมและปาร์ตี้เกมออนไลน์ เลือกเกมแล้วชวนเพื่อนเล่นได้เลย" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23FFC93C'/%3E%3Cpath fill='%2314211C' d='M32 9a10 10 0 0 0-8.6 15.1C17 26.200 8 30 8 36c0 3.500 3 5 6.500 5H21c-1 5-5 9-7 12.500C13 56 14.500 58 17 58h9c2 0 3-1 3.500-3l2.500-7 2.500 7c.5 2 1.500 3 3.500 3h9c2.500 0 4-2 3-4.500-2-3.500-6-7.500-7-12.500h6.500c3.500 0 6.500-1.500 6.500-5 0-6-9-9.800-15.400-11.900A10 10 0 0 0 32 9Z'/%3E%3C/svg%3E" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;500;600&family=Mitr:wght@500;600&display=swap" rel="stylesheet" />
+<style>
+/* ---------- สีและฟอนต์ ---------- */
+:root {
+  --display: 'Mitr', 'Leelawadee UI', 'Thonburi', sans-serif;
+  --body: 'Anuphan', 'Leelawadee UI', 'Thonburi', sans-serif;
+  --ink: #14211C;
+  --paper: #FFFDF5;
+  --marigold: #FFC93C;
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --page: 1160px;
+  --gutter: clamp(16px, 4vw, 40px);
+
+  /* ผ้าสักหลาดโต๊ะเกม */
+  --bg: #123A31;
+  --surface: #1C4D41;
+  --field: #0E2F28;
+  --line: #3A6B5D;
+  --text: #F4F7F0;
+  --muted: #B4CDC2;
+  --focus: #FFC93C;
+  --danger: #FFA9A1;
+  color-scheme: dark;
+}
+html[data-theme="light"] {
+  --bg: #DCE9E1;
+  --surface: #FFFFFF;
+  --field: #F1F6F3;
+  --line: #A9C2B6;
+  --text: #14211C;
+  --muted: #476056;
+  --focus: #14211C;
+  --danger: #B3261E;
+  color-scheme: light;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font: 400 1rem/1.6 var(--body);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; }
+a { color: inherit; text-decoration: none; }
+svg { display: block; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.wrap { width: 100%; max-width: calc(var(--page) + var(--gutter) * 2); margin-inline: auto; padding-inline: var(--gutter); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- ปุ่ม ---------- */
+.btn {
+  min-height: 48px; padding: 0 20px; border-radius: 12px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  font-weight: 600; white-space: nowrap;
+  transition: background-color .15s, transform .15s var(--ease);
+}
+.btn:active { transform: translateY(2px); }
+.btn-main { background: var(--marigold); color: var(--ink); }
+.btn-main:hover { background: #FFD868; }
+.btn-line { box-shadow: inset 0 0 0 1.5px var(--line); }
+.btn-line:hover { background: var(--surface); }
+.btn-square { width: 48px; padding: 0; flex: none; }
+
+/* ---------- หัวเว็บ + โลโก้ ---------- */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 22px; }
+.logo { display: flex; align-items: center; gap: 14px; border-radius: 14px; }
+.logo svg { width: 60px; height: 60px; flex: none; }
+.logo-word { font: 600 1.9rem/1 var(--display); letter-spacing: -.02em; white-space: nowrap; }
+.top-actions { display: flex; gap: 10px; }
+
+/* ---------- สไลด์เกม ---------- */
+.stage { position: relative; overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; }
+.stage.dragging { cursor: grabbing; }
+.track { position: relative; width: min(var(--page), 100vw - 2 * max(var(--gutter), 20px)); margin-inline: auto; display: grid; }
+.slide {
+  grid-area: 1 / 1;
+  background: var(--accent); color: var(--ink);
+  border-radius: 28px; overflow: hidden;
+  display: grid; grid-template-columns: 1fr 1.05fr; align-items: center;
+  min-height: clamp(380px, 48vh, 470px);
+  transform: translateX(calc(var(--pos) * (100% + 20px) + var(--drag, 0px)));
+  transition: transform .6s var(--ease), opacity .3s;
+}
+.slide.jump, .dragging .slide { transition: none; }
+.slide:not(.on) { opacity: .5; }
+.slide-text { padding: 40px 0 40px clamp(28px, 5vw, 64px); display: flex; flex-direction: column; align-items: flex-start; }
+.slide h2 { font: 600 clamp(2.5rem, 5.6vw, 4.6rem)/1.06 var(--display); letter-spacing: -.025em; overflow-wrap: anywhere; }
+.slide p { font-size: 1.15rem; font-weight: 500; line-height: 1.6; margin-top: 14px; max-width: 26em; }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 14px; font-weight: 600; }
+.facts span { display: inline-flex; align-items: center; gap: 7px; }
+.btn-play { background: var(--ink); color: var(--paper); margin-top: 26px; min-height: 56px; padding: 0 30px; font-size: 1.1rem; }
+.btn-play:hover { background: #274238; }
+.slide .btn-play:focus-visible { outline-color: var(--ink); }
+.slide-art { align-self: stretch; display: grid; place-items: center; padding: 20px 28px 20px 0; min-width: 0; }
+.slide-art svg { width: 100%; height: 100%; max-height: 430px; }
+
+/* สีในภาพประกอบ อิงจากสีของแต่ละเกม */
+.art .k { fill: var(--ink); }
+.art .p { fill: var(--paper); }
+.art .a { fill: var(--accent); }
+.art .s { fill: color-mix(in srgb, var(--accent) 68%, var(--ink)); }
+.art .t { fill: color-mix(in srgb, var(--accent) 50%, var(--paper)); }
+.art .kl, .art .pl, .art .al { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.art .kl { stroke: var(--ink); }
+.art .pl { stroke: var(--paper); }
+.art .al { stroke: var(--accent); }
+
+.pager { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 18px; }
+.tabs { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 4px; min-width: 0; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  min-height: 48px; padding: 0 16px 0 12px; border-radius: 12px; flex: none;
+  display: inline-flex; align-items: center; gap: 9px;
+  color: var(--muted); font-weight: 600; white-space: nowrap;
+  transition: background-color .2s, color .2s;
+}
+.tab:hover { color: var(--text); background: var(--surface); }
+.tab[aria-current="true"] { background: var(--accent); color: var(--ink); }
+
+/* ---------- เกมทั้งหมด ---------- */
+.all { padding-top: 60px; padding-bottom: 40px; }
+.all-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 28px; margin-bottom: 26px; }
+.all-head h2 { font: 600 2rem/1.25 var(--display); letter-spacing: -.01em; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; }
+.players { display: flex; align-items: center; gap: 12px; border: 0; min-width: 0; }
+.players legend { float: left; font-weight: 600; white-space: nowrap; }
+.seg { display: flex; background: var(--field); border-radius: 12px; padding: 4px; }
+.seg button { min-width: 40px; height: 40px; padding: 0 10px; border-radius: 9px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.seg button:hover { color: var(--text); }
+.seg button[aria-pressed="true"] { background: var(--marigold); color: var(--ink); }
+.search { position: relative; width: 250px; }
+.search > svg { position: absolute; left: 14px; top: 14px; color: var(--muted); pointer-events: none; }
+.search input { width: 100%; height: 48px; padding: 0 14px 0 44px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--field); }
+::placeholder { color: var(--muted); opacity: 1; }
+
+.shelf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px 24px; }
+/* กล่องเกม: ฝากล่องเป็นสีของเกม ขอบล่างคือความหนาของกล่อง */
+.box {
+  position: relative; display: flex; flex-direction: column;
+  background: var(--surface); border-radius: 16px; overflow: hidden;
+  border-bottom: 8px solid var(--accent);
+  transition: transform .2s var(--ease);
+}
+.box:hover { transform: translateY(-4px); }
+.box:has(.box-play:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; }
+.lid { background: var(--accent); aspect-ratio: 16 / 10; min-height: 0; overflow: hidden; padding: 12px; position: relative; }
+.lid svg { position: absolute; inset: 12px; width: calc(100% - 24px); height: calc(100% - 24px); }
+.box-info { padding: 16px 18px 16px; display: flex; flex-direction: column; flex: 1; }
+.box h3 { font: 500 1.4rem/1.35 var(--display); overflow-wrap: anywhere; }
+.box p { color: var(--muted); margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.box .facts { font-size: .95rem; margin-top: 10px; }
+.box-foot { display: flex; gap: 10px; margin-top: auto; padding-top: 16px; }
+.box-play { flex: 1; background: var(--accent); color: var(--ink); }
+.box-play:hover, .box:hover .box-play { background: color-mix(in srgb, var(--accent) 75%, #fff); }
+.box-play:focus-visible { outline: none; }
+.box .box-play:active { transform: none; } /* ถ้าขยับปุ่ม พื้นที่กดทั้งกล่องจะหดหาย */
+.box:has(.box-play:active) { transform: translateY(0); }
+.box-play::after { content: ""; position: absolute; inset: 0; } /* กดตรงไหนของกล่องก็เล่นได้ */
+.box-edit { position: relative; z-index: 1; }
+.box-edit:hover { background: var(--field); }
+
+.add {
+  min-height: 220px; border: 2px dashed var(--line); border-radius: 16px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  color: var(--muted); transition: color .2s, border-color .2s; padding: 20px;
+}
+.add strong { font: 500 1.2rem var(--display); color: var(--text); }
+.add:hover { border-color: var(--marigold); }
+.none { grid-column: 1 / -1; background: var(--field); border-radius: 16px; padding: 48px 24px; text-align: center; }
+.none h3 { font: 500 1.4rem var(--display); }
+.none p { color: var(--muted); margin: 4px 0 20px; }
+
+.foot { padding-block: 10px 44px; }
+.link { min-height: 44px; color: var(--muted); text-decoration: underline; text-underline-offset: 4px; }
+.link:hover { color: var(--text); }
+
+/* ---------- หน้าต่าง ---------- */
+dialog {
+  margin: auto; width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto;
+  border: 0; border-radius: 20px; background: var(--bg); color: var(--text); box-shadow: 0 0 0 1.5px var(--line);
+}
+dialog.small { width: min(420px, calc(100vw - 24px)); }
+dialog::backdrop { background: rgb(5 20 16 / .72); }
+.dlg { padding: 24px; display: grid; gap: 18px; }
+.dlg-head { display: flex; justify-content: space-between; align-items: center; }
+.dlg h2 { font: 600 1.5rem/1.3 var(--display); }
+.field { display: grid; gap: 6px; border: 0; min-width: 0; }
+.field label, .field legend { font-weight: 600; }
+.field legend { margin-bottom: 6px; }
+.field small { font-weight: 400; color: var(--muted); font-size: .9rem; }
+.field input, .field textarea { width: 100%; min-height: 48px; padding: 10px 14px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--field); }
+.field textarea { min-height: 84px; resize: vertical; }
+.field [aria-invalid="true"] { border-color: var(--danger); }
+.err { color: var(--danger); font-size: .92rem; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 8px; }
+.icons button { height: 46px; border-radius: 10px; display: grid; place-items: center; background: var(--field); color: var(--muted); }
+.icons button:hover { color: var(--text); }
+.icons button[aria-pressed="true"] { background: var(--accent); color: var(--ink); }
+.colors { display: flex; flex-wrap: wrap; gap: 10px; }
+.colors button { width: 46px; height: 46px; border-radius: 10px; background: var(--c); color: var(--ink); display: grid; place-items: center; }
+.colors svg { opacity: 0; }
+.colors [aria-pressed="true"] svg { opacity: 1; }
+.dlg-foot { display: flex; gap: 10px; justify-content: flex-end; }
+.del { margin-right: auto; color: var(--danger); padding-inline: 8px; }
+
+/* ---------- ข้อความแจ้ง ---------- */
+.toasts { position: fixed; z-index: 50; left: 50%; bottom: 24px; transform: translateX(-50%); display: grid; gap: 8px; justify-items: center; width: max-content; max-width: calc(100vw - 32px); }
+.toast { display: flex; align-items: center; gap: 14px; background: var(--paper); color: var(--ink); border-radius: 12px; padding: 8px 10px 8px 18px; min-height: 52px; font-weight: 500; box-shadow: 0 8px 28px rgb(0 0 0 / .35); }
+.toast button { background: var(--ink); color: var(--paper); border-radius: 8px; min-height: 40px; padding: 0 14px; font-weight: 600; white-space: nowrap; }
+.toast span { padding-right: 8px; }
+
+/* ---------- จอเล็ก ---------- */
+@media (max-width: 1000px) {
+  .shelf { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tab span { display: none; }
+  .tab { width: 48px; padding: 0; justify-content: center; }
+}
+@media (max-width: 720px) {
+  .top { padding-block: 14px; }
+  .logo { gap: 10px; }
+  .logo svg { width: 46px; height: 46px; }
+  .logo-word { font-size: 1.4rem; }
+  .top .btn-main { width: 48px; padding: 0; }
+  .top .btn-main span { display: none; }
+  .slide { grid-template-columns: 1fr; grid-template-rows: 210px 1fr; border-radius: 22px; min-height: 0; }
+  .slide-art { order: -1; padding: 18px 18px 0; height: 210px; }
+  .slide-text { padding: 14px 22px 24px; }
+  .slide p { font-size: 1.05rem; margin-top: 8px; }
+  .slide .btn-play { width: 100%; margin-top: auto; }
+  .slide .facts { margin-bottom: 20px; }
+  #prevBtn, #nextBtn { display: none; } /* มือถือใช้ปัดหรือแตะไอคอนเกม */
+  .pager { gap: 4px; }
+  .all { padding-top: 40px; }
+  .tools, .search { width: 100%; }
+  .players { flex-direction: column; align-items: stretch; gap: 8px; width: 100%; }
+  .seg button { flex: 1; min-width: 0; height: 44px; padding: 0 2px; }
+  .seg button:first-child { flex: 0 0 auto; padding: 0 10px; }
+}
+@media (max-width: 600px) {
+  .shelf { grid-template-columns: 1fr; gap: 22px; }
+  .add { min-height: 130px; }
+}
+@media (max-width: 420px) {
+  .pair { grid-template-columns: 1fr; }
+  .dlg { padding: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+}
+</style>
+</head>
+<body>
+
+<header class="wrap top">
+  <h1>
+    <a class="logo" href="#" aria-label="Game Lobby กลับขึ้นด้านบน">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <rect width="64" height="64" rx="15" fill="#FFC93C"/>
+        <path fill="#14211C" d="M32 9a10 10 0 0 0-8.600 15.100C17 26.200 8 30 8 36c0 3.500 3 5 6.500 5H21c-1 5-5 9-7 12.500C13 56 14.500 58 17 58h9c2 0 3-1 3.500-3l2.500-7 2.500 7c.5 2 1.500 3 3.500 3h9c2.500 0 4-2 3-4.500-2-3.500-6-7.500-7-12.500h6.500c3.500 0 6.500-1.500 6.500-5 0-6-9-9.800-15.400-11.900A10 10 0 0 0 32 9Z"/>
+      </svg>
+      <span class="logo-word">Game Lobby</span>
+    </a>
+  </h1>
+  <div class="top-actions">
+    <button class="btn btn-line btn-square" id="themeBtn" type="button"></button>
+    <button class="btn btn-main" id="addBtn" type="button" aria-label="เพิ่มเกม">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      <span>เพิ่มเกม</span>
+    </button>
+  </div>
+</header>
+
+<main>
+  <section id="hero" aria-roledescription="carousel" aria-label="สไลด์เกม">
+    <div class="stage" id="stage"><div class="track" id="track"></div></div>
+    <div class="wrap pager" id="pager">
+      <button class="btn btn-line btn-square" id="prevBtn" type="button" aria-label="เกมก่อนหน้า"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg></button>
+      <div class="tabs" id="tabs"></div>
+      <button class="btn btn-line btn-square" id="nextBtn" type="button" aria-label="เกมถัดไป"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button>
+      <button class="btn btn-square" id="pauseBtn" type="button"></button>
+    </div>
+  </section>
+
+  <section class="wrap all" aria-labelledby="allTitle">
+    <div class="all-head">
+      <h2 id="allTitle">เกมทั้งหมด</h2>
+      <div class="tools" id="tools">
+        <fieldset class="players">
+          <legend>เล่นกี่คน</legend>
+          <div class="seg" id="seg"></div>
+        </fieldset>
+        <div class="search">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+          <input id="search" type="search" placeholder="ค้นหาเกม" aria-label="ค้นหาเกม" />
+        </div>
+      </div>
+    </div>
+    <div class="sr" id="status" role="status"></div>
+    <div class="shelf" id="shelf"></div>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <button class="link" id="resetBtn" type="button">คืนค่าเป็น 5 เกมเริ่มต้น</button>
+</footer>
+
+<dialog id="gameDlg" aria-labelledby="dlgTitle">
+  <form class="dlg" id="form" novalidate>
+    <div class="dlg-head">
+      <h2 id="dlgTitle"></h2>
+      <button class="btn btn-square" type="button" data-close aria-label="ปิด"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="field">
+      <label for="fTitle">ชื่อเกม</label>
+      <input id="fTitle" maxlength="60" autocomplete="off" aria-describedby="eTitle" />
+      <span class="err" id="eTitle" hidden>ใส่ชื่อเกมก่อนบันทึก</span>
+    </div>
+    <div class="field">
+      <label for="fUrl">ลิงก์เกม</label>
+      <input id="fUrl" type="url" inputmode="url" placeholder="https://example.com" autocomplete="off" aria-describedby="eUrl" />
+      <span class="err" id="eUrl" hidden>ลิงก์นี้เปิดไม่ได้ ลองใส่แบบ https://example.com</span>
+    </div>
+    <div class="pair">
+      <div class="field"><label for="fPlayers">จำนวนผู้เล่น</label><input id="fPlayers" maxlength="20" placeholder="2-6 คน" autocomplete="off" /></div>
+      <div class="field"><label for="fCat">ประเภท</label><input id="fCat" maxlength="24" placeholder="การ์ดเกม" autocomplete="off" /></div>
+    </div>
+    <div class="field">
+      <label for="fDesc">คำอธิบายสั้น ๆ</label>
+      <textarea id="fDesc" maxlength="180"></textarea>
+    </div>
+    <fieldset class="field"><legend>ภาพ</legend><div class="icons" id="icons"></div></fieldset>
+    <fieldset class="field"><legend>สี</legend><div class="colors" id="colors"></div></fieldset>
+    <div class="dlg-foot">
+      <button class="btn del" id="delBtn" type="button">ลบเกม</button>
+      <button class="btn btn-line" type="button" data-close>ยกเลิก</button>
+      <button class="btn btn-main" type="submit">บันทึก</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="resetDlg" class="small" aria-labelledby="resetTitle">
+  <div class="dlg">
+    <h2 id="resetTitle">คืนค่าเป็น 5 เกมเริ่มต้น?</h2>
+    <p>เกมที่คุณเพิ่มหรือแก้ไขไว้จะหายทั้งหมด</p>
+    <div class="dlg-foot">
+      <button class="btn btn-line" type="button" data-close>ยกเลิก</button>
+      <button class="btn btn-main" id="resetOk" type="button">คืนค่า</button>
+    </div>
+  </div>
+</dialog>
+
+<div class="toasts" id="toasts" role="status"></div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const STORE = 'game_lobby_v2_data';      // คีย์เดิม เกมที่เคยเพิ่มไว้ยังอยู่
+  const LEGACY = 'boardgame_lobby_v1';
+  const PREFS = 'game_lobby_v2_prefs';
+  const SLIDE_MS = 6000;
+  const MAX_SLIDES = 8;
+
+  /* ---------- เกมเริ่มต้น ---------- */
+  const DEFAULTS = [
+    { id: 'cs-file', title: 'CS File', url: 'https://csfilesgame.vercel.app/', category: 'สืบสวน', players: '4-12 คน', description: 'เกมแฟ้มคดีอาชญากรรม ไขปริศนาและจับผิดผู้ร้าย', icon: 'folder-search', accent: '#F2716A' },
+    { id: 'dixit', title: 'Dixit', url: 'https://dixitgamecrad.vercel.app/', category: 'จินตนาการ', players: '3-8 คน', description: 'เกมเล่าเรื่องและทายภาพจากการ์ดชวนฝัน', icon: 'moon-card', accent: '#F7C03E' },
+    { id: 'taboo-taboo', title: 'Taboo Taboo', url: 'https://tabootaboogame.vercel.app/', category: 'ทายคำ', players: '4+ คน', description: 'เกมใบ้คำแข่งกับเวลา ห้ามหลุดพูดคำต้องห้าม', icon: 'mic-off', accent: '#5BB8E8' },
+    { id: 'meow-bomb', title: 'Meow Bomb', url: 'https://ekittens.super6ixstar.workers.dev/', category: 'การ์ดเกม', players: '2-5 คน', description: 'เกมการ์ดแมวระเบิด เอาตัวรอดด้วยไหวพริบและดวง', icon: 'cat-spark', accent: '#F79148' },
+    { id: 'kakerlaken', title: 'Kakerlaken', url: 'https://kakerlakengameboard.vercel.app/', category: 'บลัฟ', players: '2-6 คน', description: 'เกมการ์ดโกหกจับไต๋ เดาใจคู่แข่งอย่าให้พลาด', icon: 'bug-shield', accent: '#A6D14B' }
+  ];
+  const COLORS = [['แดง', '#F2716A'], ['ส้ม', '#F79148'], ['เหลือง', '#F7C03E'], ['เขียว', '#A6D14B'], ['ฟ้า', '#5BB8E8'], ['ม่วง', '#C9B8F5']];
+  const OLD_COLORS = { '#E06C75': '#F2716A', '#E5B567': '#F7C03E', '#6BB5C9': '#5BB8E8', '#E09164': '#F79148', '#7EC699': '#A6D14B', '#D8DEE9': '#C9B8F5' };
+
+  /* ---------- ไอคอน ---------- */
+  const ICONS = {
+    'folder-search': ['แฟ้มคดี', '<path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.900a2 2 0 0 1-1.690-.9L9.600 3.900A2 2 0 0 0 7.930 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/><circle cx="11.500" cy="13" r="2.500"/><path d="m13.300 14.800 1.900 1.900"/>'],
+    'moon-card': ['การ์ดพระจันทร์', '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M13.800 9.200a3.800 3.800 0 1 0 1 5.600 3 3 0 0 1-1-5.600Z"/>'],
+    'mic-off': ['ห้ามพูด', '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/><path d="m9 7 6 6M15 7l-6 6"/>'],
+    'cat-spark': ['แมว', '<path d="M12 20c4.400 0 8-3.100 8-7 0-2.500-1.100-4.800-2.800-6.200L17 3l-3.400 2.100a9.200 9.200 0 0 0-3.200 0L7 3l-.2 3.800C5.100 8.200 4 10.500 4 13c0 3.900 3.600 7 8 7Z"/><path d="M9.500 12h.01M14.500 12h.01M12 14.500l1 1.500h-2l1-1.500Z"/>'],
+    'bug-shield': ['แมลง', '<ellipse cx="12" cy="14" rx="5" ry="7"/><path d="M12 10v11M8 10h8M10 7.500 7 3M14 7.500 17 3M7 12 3 10M7 15H2.500M7.500 18 4 21M17 12l4-2M17 15h4.500M16.500 18l3.500 3"/>'],
+    'playing-cards': ['ไพ่', '<rect x="3" y="6" width="11" height="15" rx="2"/><path d="M9 6V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-4"/>'],
+    'compass': ['เข็มทิศ', '<circle cx="12" cy="12" r="9"/><path d="m16.200 7.800-2.100 6.300-6.300 2.100 2.100-6.300Z"/>'],
+    'trophy': ['ถ้วยรางวัล', '<path d="M6 9H4.500a2.500 2.500 0 0 1 0-5H6M18 9h1.500a2.500 2.500 0 0 0 0-5H18M4 22h16M12 15v7M18 2H6v7a6 6 0 0 0 12 0V2Z"/>'],
+    'flame': ['ไฟ', '<path d="M12 3q1 4 4 6.500t3 5.500a7 7 0 1 1-14 0q0-3 2-5.500c.8 1 1.500 2 2.500 2.500Q9 8 12 3Z"/>'],
+    'target': ['เป้า', '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.200"/>'],
+    'clock': ['นาฬิกา', '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
+    'puzzle': ['จิ๊กซอว์', '<path d="M9 5a2 2 0 0 1 4 0v1h4a1 1 0 0 1 1 1v4h1a2 2 0 0 1 0 4h-1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4Z"/>'],
+    'dice': ['ลูกเต๋า', '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01"/>'],
+    'crown': ['มงกุฎ', '<path d="m2 5 3 11h14l3-11-6 6-4-7-4 7-6-6ZM5 20h14"/>'],
+    'zap': ['สายฟ้า', '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/>'],
+    'eye': ['ดวงตา', '<path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>'],
+    'terminal': ['คอมพิวเตอร์', '<path d="m4 17 6-6-6-6M12 19h8"/>'],
+    'users': ['กลุ่มเพื่อน', '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.870M16 3.130a4 4 0 0 1 0 7.750"/>']
+  };
+  const OLD_ICONS = { dossier: 'folder-search', cards: 'moon-card', forbidden: 'mic-off', cat: 'cat-spark', shield: 'bug-shield', spark: 'zap' };
+  const line = (d, size = 20, w = 2.1) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const icon = (k, size) => line(ICONS[k][1], size);
+  const I_OPEN = line('<path d="M7 17 17 7M8 7h9v9"/>', 20, 2.6);
+  const I_EDIT = line('<path d="M16.500 4a2.500 2.500 0 0 1 3.500 3.500L8 19.500 3.500 20.500l1-4.500Z"/>');
+  const I_TAG = line('<path d="M3 4v7l10 10 8-8L11 3H4a1 1 0 0 0-1 1ZM7.500 7.500h.01"/>', 18);
+  const I_USERS = icon('users', 18);
+
+  /* ---------- ภาพประกอบบนฝากล่อง ---------- */
+  const card = (x, y, r, inner, bg = 'p') => `<g transform="translate(${x} ${y}) rotate(${r})"><rect class="p" x="-66" y="-96" width="132" height="192" rx="14"/><rect class="${bg}" x="-56" y="-86" width="112" height="172" rx="7"/>${inner}</g>`;
+  const ART = {
+    'folder-search': `
+      <g transform="rotate(-6 200 160)">
+        <path class="s" d="M52 64h96l24 28h162a14 14 0 0 1 14 14v168a14 14 0 0 1-14 14H52a14 14 0 0 1-14-14V78a14 14 0 0 1 14-14Z"/>
+        <g transform="rotate(5 170 150)"><rect class="p" x="70" y="40" width="190" height="210" rx="6"/><rect class="k" x="88" y="60" width="74" height="86"/><circle class="t" cx="125" cy="94" r="17"/><path class="t" d="M95 146c0-20 13-30 30-30s30 10 30 30Z"/><path class="kl" stroke-width="7" d="M178 68h62M178 90h62M178 112h40"/></g>
+        <path class="t" d="M38 180h310v94a14 14 0 0 1-14 14H52a14 14 0 0 1-14-14Z"/>
+        <path class="kl" stroke-width="8" d="M66 214h88M66 238h56"/>
+      </g>
+      <path class="kl" stroke-width="28" d="m318 218 48 56"/>
+      <circle class="p" cx="270" cy="160" r="68"/>
+      <g class="kl" stroke-width="6"><path d="M240 196c-10-22-10-70 30-70s40 44 32 76"/><path d="M256 204c-10-26-8-62 14-62s22 36 16 66"/><path d="M271 160c0 18 1 34-1 48"/></g>
+      <circle class="kl" cx="270" cy="160" r="68" stroke-width="15"/>`,
+    'moon-card': `
+      ${card(104, 178, -14, '<path class="p" d="M-38 6a38 38 0 0 1 76 0q-9.500-9-19 0-9.500-9-19 0-9.500-9-19 0-9.500-9-19 0Z"/><path class="pl" stroke-width="5" d="M0 2v44a9 9 0 0 1-18 0"/><path class="pl" stroke-width="4" d="m-34-62-5 12M-4-66l-5 12M28-60l-5 12M34 34l-5 12M-34 54l-5 12"/>', 's')}
+      ${card(296, 178, 14, '<circle class="p" cx="22" cy="-52" r="15"/><path class="k" d="M-2-44v62h-38Z"/><path class="p" d="M5-26v44h28Z"/><path class="k" d="M-38 25h76q-8 24-26 24h-26q-18 0-24-24Z"/><path class="kl" stroke-width="5" d="M-44 64q11-10 22 0t22 0 22 0 22 0"/>', 't')}
+      ${card(200, 152, 0, '<path class="a" d="M20-70a42 42 0 1 0 22 62 36 36 0 0 1-22-62Z"/><path class="al" stroke-width="4" d="M-12 8v58M8 8v58M-12 22H8M-12 37H8M-12 52H8"/><path class="a" d="M-56 86V72q50-18 112 0v14Z"/><g class="p"><circle cx="34" cy="-68" r="3.500"/><circle cx="-42" cy="-66" r="3"/><circle cx="38" cy="26" r="3"/><circle cx="-38" cy="32" r="3.500"/><circle cx="26" cy="-38" r="2.500"/></g>', 'k')}`,
+    'mic-off': `
+      <path class="s" d="M66 44h226a24 24 0 0 1 24 24v136a24 24 0 0 1-24 24H146l-54 50 6-50H66a24 24 0 0 1-24-24V68a24 24 0 0 1 24-24Z" transform="translate(12 12)"/>
+      <path class="p" d="M66 44h226a24 24 0 0 1 24 24v136a24 24 0 0 1-24 24H146l-54 50 6-50H66a24 24 0 0 1-24-24V68a24 24 0 0 1 24-24Z"/>
+      <rect class="k" x="72" y="72" width="150" height="34" rx="8"/>
+      <g class="t"><rect x="72" y="126" width="120" height="20" rx="6"/><rect x="72" y="158" width="96" height="20" rx="6"/><rect x="72" y="190" width="134" height="20" rx="6"/></g>
+      <path class="kl" stroke-width="7" d="M62 136h142M62 168h118M62 200h156"/>
+      <path class="kl" stroke-width="16" d="M296 118v-22M276 92h40M352 148l12-12"/>
+      <circle class="k" cx="296" cy="202" r="80"/><circle class="p" cx="296" cy="202" r="62"/>
+      <path class="a" d="M296 202v-50a50 50 0 0 1 43 75Z"/>
+      <path class="kl" stroke-width="9" d="M296 202v-42"/><circle class="k" cx="296" cy="202" r="9"/>`,
+    'cat-spark': `
+      <path class="s" d="M88 292h230a10 10 0 0 0 0-20H88a10 10 0 0 0 0 20Z"/>
+      <path class="k" d="m112 134-4-84 70 36ZM288 134l4-84-70 36Z"/>
+      <path class="a" d="m126 104-2-30 28 15ZM274 104l2-30-28 15Z"/>
+      <path class="kl" stroke-width="10" d="M200 74c0-36 26-50 54-38s40 0 50-8"/>
+      <path class="p" d="m322-4 7 20 20-8-10 19 19 10-21 5 4 21-17-13-14 16-1-21-21 0 16-14-13-17 21 5Z"/>
+      <circle class="k" cx="200" cy="180" r="108"/>
+      <path class="p" d="M128 168q32-34 58 6-32 26-58-6ZM272 168q-32-34-58 6 32 26 58-6Z"/>
+      <ellipse class="k" cx="160" cy="170" rx="6" ry="14"/><ellipse class="k" cx="240" cy="170" rx="6" ry="14"/>
+      <path class="a" d="M188 202h24l-12 14Z"/>
+      <path class="pl" stroke-width="6" d="M200 216v8q-14 18-30 6M200 224q14 18 30 6"/>
+      <path class="pl" stroke-width="5" d="m124 206-46-10M124 220l-44 8M276 206l46-10M276 220l44 8"/>`,
+    'bug-shield': `
+      <g class="kl" stroke-width="9"><path d="M176 74C160 26 124 14 92 26M224 74c16-48 52-60 84-48"/><path d="m140 150-52-22-22 22M260 150l52-22 22 22"/></g>
+      <path class="k" d="M200 58c44 0 74 40 74 100v130H126V158c0-60 30-100 74-100Z"/>
+      <path class="s" d="M146 160q54-26 108 0v110H146Z"/><path class="kl" stroke-width="7" d="M200 150v120"/>
+      <path class="p" d="M134 104q34-18 66 2 32-20 66-2-2 40-34 40-22 0-32-20-10 20-32 20-32 0-34-40Z"/>
+      <circle class="k" cx="166" cy="121" r="9"/><circle class="k" cx="234" cy="121" r="9"/>
+      ${[[112, -10], [288, 10], [200, 0]].map(([x, r]) => `<g transform="translate(${x} 236) rotate(${r})"><rect class="k" x="-52" y="-62" width="104" height="126" rx="13"/><rect class="p" x="-46" y="-56" width="92" height="114" rx="8"/><path class="kl" stroke-width="13" d="M-17-20q2-20 18-20 18 0 18 17 0 12-18 20v10"/><circle class="k" cx="1" cy="28" r="8"/></g>`).join('')}`
+  };
+  function art(k) {
+    const g = `<g transform="translate(-50 -50) scale(4.200)" class="kl" stroke-width="2">${ICONS[k][1]}</g>`;
+    const inner = ART[k] || card(104, 178, -14, '', 's') + card(296, 178, 14, '', 'k') + card(200, 156, 0, g, 't');
+    return `<svg class="art" viewBox="12 -10 376 320" aria-hidden="true">${inner}</svg>`;
+  }
+
+  /* ---------- ข้อมูล ---------- */
+  let games = [], theme = 'dark', query = '', people = 0;
+  let editing = null, pickIcon = 'dice', pickColor = COLORS[4][1];
+
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  function cleanUrl(raw) {
+    let v = String(raw || '').trim();
+    if (!v) return null;
+    if (!/^[a-z][a-z\d+.-]*:\/\//i.test(v)) v = 'https://' + v;
+    try {
+      const u = new URL(v);
+      return /^https?:$/.test(u.protocol) && (u.hostname.includes('.') || u.hostname === 'localhost') ? u.href : null;
+    } catch { return null; }
+  }
+  // "2-6 คน" → [2, 6], "4+ คน" → [4, ∞]
+  function range(text) {
+    const n = (String(text).match(/\d+/g) || []).map(Number);
+    if (!n.length) return null;
+    if (n.length > 1) return [n[0], n[1]];
+    return [n[0], /\+|ขึ้นไป/.test(text) ? Infinity : n[0]];
+  }
+  const newId = () => `game-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  function normalize(g) {
+    const c = String(g.accent || '').toUpperCase();
+    return {
+      id: String(g.id || newId()),
+      title: g.title.trim().slice(0, 60), url: cleanUrl(g.url),
+      category: String(g.category || '').slice(0, 24), players: String(g.players || '').slice(0, 20),
+      description: String(g.description || '').slice(0, 180),
+      icon: Object.hasOwn(ICONS, g.icon) ? g.icon : (OLD_ICONS[g.icon] || 'dice'),
+      accent: OLD_COLORS[c] || (/^#[0-9A-F]{6}$/.test(c) ? c : '#5BB8E8')
+    };
+  }
+  function load() {
+    try {
+      const p = JSON.parse(localStorage.getItem(PREFS) || '{}');
+      if (p.theme === 'light') theme = 'light';
+    } catch { /* ใช้ค่าเริ่มต้น */ }
+    games = DEFAULTS.map(g => ({ ...g }));
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE) || localStorage.getItem(LEGACY));
+      if (Array.isArray(saved)) games = saved.filter(g => g && typeof g.title === 'string' && cleanUrl(g.url)).map(normalize);
+    } catch { /* ใช้เกมเริ่มต้น */ }
+  }
+  function save() {
+    try { localStorage.setItem(STORE, JSON.stringify(games)); }
+    catch { toast('บันทึกลงเบราว์เซอร์ไม่ได้ เกมจะหายเมื่อปิดหน้านี้'); }
+  }
+
+  /* ---------- สไลด์ ---------- */
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let cur = 0, slides = [], paused = calm.matches, hover = false, timer = 0;
+  const facts = g => {
+    const f = (g.players ? `<span>${I_USERS}${esc(g.players)}</span>` : '') + (g.category ? `<span>${I_TAG}${esc(g.category)}</span>` : '');
+    return f && `<div class="facts">${f}</div>`;
+  };
+  const link = (g, cls) => `<a class="btn ${cls}" href="${esc(g.url)}" target="_blank" rel="noopener noreferrer" draggable="false">เล่นเลย${I_OPEN}<span class="sr"> ${esc(g.title)} เปิดในแท็บใหม่</span></a>`;
+
+  function renderHero() {
+    const list = games.slice(0, MAX_SLIDES);
+    $('hero').hidden = !list.length;
+    $('pager').hidden = list.length < 2;
+    $('track').innerHTML = list.map(g => `
+      <article class="slide jump" style="--accent:${g.accent}" aria-roledescription="slide" aria-label="${esc(g.title)}">
+        <div class="slide-text"><h2>${esc(g.title)}</h2>${g.description ? `<p>${esc(g.description)}</p>` : ''}${facts(g)}${link(g, 'btn-play')}</div>
+        <div class="slide-art">${art(g.icon)}</div>
+      </article>`).join('');
+    $('tabs').innerHTML = list.map((g, i) => `<button class="tab" type="button" data-i="${i}" style="--accent:${g.accent}" aria-label="ดู ${esc(g.title)}">${icon(g.icon, 22)}<span>${esc(g.title)}</span></button>`).join('');
+    slides = [...$('track').children];
+    cur = Math.min(cur, Math.max(0, list.length - 1));
+    place();
+  }
+  function place() {
+    const n = slides.length;
+    slides.forEach((s, i) => {
+      let pos = ((i - cur) % n + n) % n;            // วนเป็นวงกลม
+      if (pos > n / 2) pos -= n;
+      const old = s.dataset.pos;
+      s.classList.toggle('jump', old === undefined || Math.abs(pos - old) > 1);
+      s.dataset.pos = pos;
+      s.style.setProperty('--pos', pos);
+      s.classList.toggle('on', i === cur);
+      s.inert = i !== cur;
+    });
+    [...$('tabs').children].forEach((t, i) => {
+      t.setAttribute('aria-current', i === cur);
+      if (i === cur) $('tabs').scrollTo({ left: t.offsetLeft - $('tabs').offsetLeft - $('tabs').clientWidth / 2 + t.offsetWidth / 2, behavior: calm.matches ? 'auto' : 'smooth' });
+    });
+    tick();
+  }
+  function go(i) {
+    if (slides.length < 2) return;
+    cur = (i + slides.length) % slides.length;
+    place();
+  }
+  function tick() {
+    clearTimeout(timer);
+    if (paused || hover || document.hidden || slides.length < 2) return;
+    timer = setTimeout(() => document.querySelector('dialog[open]') ? tick() : go(cur + 1), SLIDE_MS);
+  }
+  function showPause() {
+    $('pauseBtn').innerHTML = line(paused ? '<path d="M8 5v14l11-7Z"/>' : '<path d="M9 5v14M15 5v14"/>', 22, 2.4);
+    $('pauseBtn').setAttribute('aria-label', paused ? 'เล่นสไลด์อัตโนมัติ' : 'หยุดสไลด์');
+    $('pauseBtn').title = paused ? 'เล่นสไลด์อัตโนมัติ' : 'หยุดสไลด์';
+  }
+  $('prevBtn').onclick = () => go(cur - 1);
+  $('nextBtn').onclick = () => go(cur + 1);
+  $('pauseBtn').onclick = () => { paused = !paused; showPause(); tick(); };
+  $('tabs').onclick = e => { const t = e.target.closest('.tab'); if (t) go(+t.dataset.i); };
+  const hero = $('hero');
+  hero.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') { hover = true; tick(); } });
+  hero.addEventListener('pointerleave', () => { hover = hero.contains(document.activeElement) && document.activeElement.matches(':focus-visible'); tick(); });
+  hero.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) { hover = true; tick(); } });
+  hero.addEventListener('focusout', e => { if (!hero.contains(e.relatedTarget)) { hover = false; tick(); } });
+  hero.addEventListener('keydown', e => {
+    const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    const inSlide = $('track').contains(document.activeElement), inTabs = $('tabs').contains(document.activeElement);
+    go(cur + d);
+    if (inSlide) slides[cur].querySelector('a').focus({ preventScroll: true });
+    if (inTabs) $('tabs').children[cur].focus({ preventScroll: true });
+  });
+  document.addEventListener('visibilitychange', tick);
+
+  /* ปัดหรือลากเพื่อเลื่อน และกดสไลด์ที่โผล่ด้านข้างได้ */
+  const stage = $('stage');
+  let startX = null, dx = 0, swallow = false;
+  stage.addEventListener('pointerdown', e => { if (e.button === 0) { startX = e.clientX; dx = 0; swallow = false; clearTimeout(timer); } });
+  addEventListener('pointermove', e => {
+    if (startX === null) return;
+    dx = e.clientX - startX;
+    if (Math.abs(dx) > 6 && slides.length > 1) { stage.classList.add('dragging'); $('track').style.setProperty('--drag', dx + 'px'); }
+  });
+  function drop(e) {
+    if (startX === null) return;
+    const from = startX, moved = dx;
+    startX = null;
+    stage.classList.remove('dragging');
+    $('track').style.removeProperty('--drag');
+    swallow = Math.abs(moved) > 6;
+    if (e.type === 'pointercancel') return tick();
+    if (Math.abs(moved) > 50) return go(cur + (moved < 0 ? 1 : -1));
+    if (!swallow && slides.length > 1) {
+      const r = $('track').getBoundingClientRect();
+      if (from < r.left) return go(cur - 1);
+      if (from > r.right) return go(cur + 1);
+    }
+    tick();
+  }
+  addEventListener('pointerup', drop);
+  addEventListener('pointercancel', drop);
+  stage.addEventListener('click', e => { if (swallow) { e.preventDefault(); swallow = false; } }, true);
+  stage.addEventListener('dragstart', e => e.preventDefault());
+
+  /* ---------- เกมทั้งหมด ---------- */
+  const COUNTS = [[0, 'ทั้งหมด'], [2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6'], [7, '7'], [8, '8+']];
+  $('seg').innerHTML = COUNTS.map(([n, t]) => `<button type="button" data-n="${n}"${n ? ` aria-label="${n === 8 ? '8 คนขึ้นไป' : n + ' คน'}"` : ''}>${t}</button>`).join('');
+  $('seg').onclick = e => { const b = e.target.closest('button'); if (b) { people = +b.dataset.n; renderShelf(); } };
+  $('search').oninput = e => { query = e.target.value; renderShelf(); };
+
+  function matches(g) {
+    if (people) {
+      const r = range(g.players);
+      if (!r || (people === 8 ? r[1] < 8 : people < r[0] || people > r[1])) return false;
+    }
+    return [g.title, g.category, g.description].join(' ').toLowerCase().includes(query.trim().toLowerCase());
+  }
+  function renderShelf() {
+    $('tools').hidden = !games.length;
+    [...$('seg').children].forEach(b => b.setAttribute('aria-pressed', +b.dataset.n === people));
+    const list = games.filter(matches);
+    $('status').textContent = `พบ ${list.length} เกม`;
+    if (!list.length) {
+      $('shelf').innerHTML = games.length
+        ? `<div class="none"><h3>ไม่มีเกมที่ตรงกับที่เลือก</h3><p>ลองเปลี่ยนจำนวนคนหรือคำค้นหา</p><button class="btn btn-main" type="button" data-act="clear">ดูเกมทั้งหมด</button></div>`
+        : `<div class="none"><h3>ยังไม่มีเกม</h3><p>เพิ่มเกมแรกด้วยชื่อและลิงก์ของเกม</p><button class="btn btn-main" type="button" data-act="add">เพิ่มเกม</button></div>`;
+      return;
+    }
+    $('shelf').innerHTML = list.map(g => `
+      <article class="box" style="--accent:${g.accent}">
+        <div class="lid">${art(g.icon)}</div>
+        <div class="box-info">
+          <h3>${esc(g.title)}</h3>${g.description ? `<p>${esc(g.description)}</p>` : ''}${facts(g)}
+          <div class="box-foot">${link(g, 'box-play')}
+            <button class="btn btn-line btn-square box-edit" type="button" data-act="edit" data-id="${esc(g.id)}" title="แก้ไข" aria-label="แก้ไข ${esc(g.title)}">${I_EDIT}</button>
+          </div>
+        </div>
+      </article>`).join('') + (query.trim() || people ? '' : `
+      <button class="add" type="button" data-act="add"><strong>เพิ่มเกม</strong><span>ใส่ชื่อกับลิงก์ก็พอ</span></button>`);
+  }
+  $('shelf').onclick = e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    if (b.dataset.act === 'add') openGame();
+    if (b.dataset.act === 'edit') openGame(games.find(g => g.id === b.dataset.id));
+    if (b.dataset.act === 'clear') { query = $('search').value = ''; people = 0; renderShelf(); }
+  };
+  const render = () => { renderHero(); renderShelf(); };
+
+  /* ---------- เพิ่ม / แก้ไข / ลบ ---------- */
+  $('icons').innerHTML = Object.entries(ICONS).map(([k, [name]]) => `<button type="button" data-k="${k}" title="${name}" aria-label="${name}">${icon(k, 24)}</button>`).join('');
+  $('colors').innerHTML = COLORS.map(([name, c]) => `<button type="button" data-c="${c}" style="--c:${c}" title="${name}" aria-label="${name}">${line('<path d="m5 12.500 4.500 4.500L19 7.500"/>', 22, 3)}</button>`).join('');
+  function syncPick() {
+    $('icons').style.setProperty('--accent', pickColor);
+    [...$('icons').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.k === pickIcon));
+    [...$('colors').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.c === pickColor));
+  }
+  $('icons').onclick = e => { const b = e.target.closest('button'); if (b) { pickIcon = b.dataset.k; syncPick(); } };
+  $('colors').onclick = e => { const b = e.target.closest('button'); if (b) { pickColor = b.dataset.c; syncPick(); } };
+  function fieldError(name, bad) {
+    $('e' + name).hidden = !bad;
+    $('f' + name).setAttribute('aria-invalid', bad);
+  }
+  function openGame(g) {
+    editing = g || null;
+    $('dlgTitle').textContent = g ? 'แก้ไขเกม' : 'เพิ่มเกม';
+    $('delBtn').hidden = !g;
+    $('fTitle').value = g?.title || ''; $('fUrl').value = g?.url || '';
+    $('fPlayers').value = g?.players || ''; $('fCat').value = g?.category || ''; $('fDesc').value = g?.description || '';
+    pickIcon = g?.icon || 'dice'; pickColor = g?.accent || COLORS[games.length % COLORS.length][1];
+    fieldError('Title', false); fieldError('Url', false);
+    syncPick();
+    $('gameDlg').showModal();
+    $('gameDlg').scrollTop = 0;
+    $('fTitle').focus();
+  }
+  $('form').onsubmit = e => {
+    e.preventDefault();
+    const title = $('fTitle').value.trim(), url = cleanUrl($('fUrl').value);
+    fieldError('Title', !title); fieldError('Url', !url);
+    if (!title || !url) return $(title ? 'fUrl' : 'fTitle').focus();
+    const g = { id: editing?.id || newId(), title, url, category: $('fCat').value.trim(), players: $('fPlayers').value.trim(), description: $('fDesc').value.trim(), icon: pickIcon, accent: pickColor };
+    if (editing) games[games.indexOf(editing)] = g; else games.push(g);
+    save(); $('gameDlg').close(); render();
+    toast(editing ? `บันทึก ${title} แล้ว` : `เพิ่ม ${title} แล้ว`);
+  };
+  $('delBtn').onclick = () => {
+    const g = editing, at = games.indexOf(g);
+    games.splice(at, 1);
+    save(); $('gameDlg').close(); render();
+    toast(`ลบ ${g.title} แล้ว`, 'เลิกทำ', () => { games.splice(Math.min(at, games.length), 0, g); save(); render(); });
+  };
+  $('addBtn').onclick = () => openGame();
+  $('resetBtn').onclick = () => $('resetDlg').showModal();
+  $('resetOk').onclick = () => {
+    games = DEFAULTS.map(g => ({ ...g })); cur = 0; people = 0; query = $('search').value = '';
+    save(); $('resetDlg').close(); render(); toast('คืนค่าเกมเริ่มต้นแล้ว');
+  };
+  document.querySelectorAll('dialog').forEach(d => {
+    let downOut = false;                            // ลากเลือกข้อความเลยขอบแล้วหน้าต่างไม่ปิด
+    d.addEventListener('pointerdown', e => { downOut = e.target === d; });
+    d.addEventListener('click', e => { if (e.target.closest('[data-close]') || (downOut && e.target === d)) d.close(); });
+  });
+
+  function toast(text, action, fn) {
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.innerHTML = `<span>${esc(text)}</span>`;
+    if (action) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = action;
+      b.onclick = () => { t.remove(); fn(); };
+      t.append(b);
+    }
+    $('toasts').replaceChildren(t);
+    setTimeout(() => t.remove(), action ? 7000 : 3500);
+  }
+
+  /* ---------- โหมดสี ---------- */
+  function showTheme() {
+    document.documentElement.dataset.theme = theme;
+    const label = theme === 'dark' ? 'เปลี่ยนเป็นโหมดสว่าง' : 'เปลี่ยนเป็นโหมดมืด';
+    $('themeBtn').innerHTML = line(theme === 'dark' ? '<circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/>' : '<path d="M20.500 14A8.500 8.500 0 1 1 10 3.500 7 7 0 0 0 20.500 14Z"/>', 22);
+    $('themeBtn').setAttribute('aria-label', label); $('themeBtn').title = label;
+  }
+  $('themeBtn').onclick = () => {
+    theme = theme === 'dark' ? 'light' : 'dark'; showTheme();
+    try { localStorage.setItem(PREFS, JSON.stringify({ theme })); } catch { /* ไม่เป็นไร */ }
+  };
+
+  load(); showTheme(); showPause(); render();
+})();
+</script>
+</body>
+</html>
